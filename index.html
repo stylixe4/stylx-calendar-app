@@ -36,8 +36,21 @@
                 <button type="submit" class="win-btn win-btn-primary auth-submit-btn" id="auth-submit-btn">เข้าสู่ระบบ</button>
             </form>
 
+            <!-- 1. ในส่วน .auth-footer-actions (แทนที่ปุ่ม #auth-theme-toggle เดิม) -->
             <div class="auth-footer-actions">
-                <button type="button" class="win-icon-btn" id="auth-theme-toggle" title="สลับโหมดสว่าง / มืด">🌙 สลับธีม</button>
+                <label class="theme-selector-wrap" title="เลือกธีมสี">
+                    <span>🎨 ธีม:</span>
+                    <select id="auth-theme-select" class="win-select win-select-sm" aria-label="เลือกธีม">
+                        <option value="light">☀️ สว่าง (Light)</option>
+                        <option value="dark">🌙 มืด (Dark)</option>
+                        <option value="pastel">🌸 พาสเทล (Pastel)</option>
+                        <option value="matcha">🍵 มัทฉะ (Matcha)</option>
+                        <option value="ocean">🌊 มหาสมุทร (Ocean)</option>
+                        <option value="sunset">🌅 ยามเย็น (Sunset)</option>
+                        <option value="mocha">☕ มอคค่า (Mocha)</option>
+                        <option value="cyberpunk">⚡ ไซเบอร์พังก์ (Cyberpunk)</option>
+                    </select>
+                </label>
             </div>
         </div>
     </div>
@@ -52,18 +65,27 @@
                 <span id="sync-status" class="sync-badge" title="สถานะการเชื่อมต่อฐานข้อมูล">⏳ กำลังเชื่อมต่อ...</span>
             </div>
             <div class="win-titlebar-right">
-                <span id="user-email-badge" class="user-badge" title="บัญชีที่กำลังใช้งาน"></span>
-                <span id="live-clock"></span>
-                <div class="titlebar-actions">
-                    <button type="button" class="win-icon-btn" id="notify-btn" title="เปิดการแจ้งเตือนเมื่อถึงเวลานัด">🔕</button>
-                    <button type="button" class="win-icon-btn" id="sync-now-btn" title="รีเฟรชข้อมูลจาก Cloud">🔄</button>
-                    <button type="button" class="win-icon-btn" id="export-btn" title="สำรองข้อมูล (Export JSON)">💾</button>
-                    <button type="button" class="win-icon-btn" id="import-btn" title="กู้คืนข้อมูล (Import JSON)">📂</button>
-                    <input type="file" id="import-file" accept=".json" hidden>
-                    <button type="button" class="win-icon-btn" id="theme-toggle" title="สลับโหมดสว่าง / มืด">🌙</button>
-                    <button type="button" class="win-btn win-btn-sm btn-logout" id="logout-btn" title="ออกจากระบบ">ออกจากระบบ</button>
-                </div>
+            <span id="user-email-badge" class="user-badge" title="บัญชีที่กำลังใช้งาน"></span>
+            <span id="live-clock"></span>
+            <div class="titlebar-actions">
+                <button type="button" class="win-icon-btn" id="notify-btn" title="เปิดการแจ้งเตือนเมื่อถึงเวลานัด">🔕</button>
+                <button type="button" class="win-icon-btn" id="sync-now-btn" title="รีเฟรชข้อมูลจาก Cloud">🔄</button>
+                <button type="button" class="win-icon-btn" id="export-btn" title="สำรองข้อมูล (Export JSON)">💾</button>
+                <button type="button" class="win-icon-btn" id="import-btn" title="กู้คืนข้อมูล (Import JSON)">📂</button>
+                <input type="file" id="import-file" accept=".json" hidden>
+                <select id="theme-select" class="win-select win-select-sm theme-titlebar-select" title="เปลี่ยนธีมสี" aria-label="เลือกธีม">
+                    <option value="light">☀️ สว่าง</option>
+                    <option value="dark">🌙 มืด</option>
+                    <option value="pastel">🌸 Pastel</option>
+                    <option value="matcha">🍵 Matcha</option>
+                    <option value="ocean">🌊 Ocean</option>
+                    <option value="sunset">🌅 Sunset</option>
+                    <option value="mocha">☕ Mocha</option>
+                    <option value="cyberpunk">⚡ Cyberpunk</option>
+                </select>
+                <button type="button" class="win-btn win-btn-sm btn-logout" id="logout-btn" title="ออกจากระบบ">ออกจากระบบ</button>
             </div>
+        </div>
         </div>
 
         <div class="win-content">

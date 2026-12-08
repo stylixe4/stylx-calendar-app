@@ -101,7 +101,6 @@ const authEmailEl = document.getElementById("auth-email");
 const authPasswordEl = document.getElementById("auth-password");
 const authMessageEl = document.getElementById("auth-message");
 const authSubmitBtn = document.getElementById("auth-submit-btn");
-const authThemeToggleBtn = document.getElementById("auth-theme-toggle");
 const userEmailBadgeEl = document.getElementById("user-email-badge");
 const logoutBtn = document.getElementById("logout-btn");
 
@@ -132,7 +131,6 @@ const searchInputEl = document.getElementById("search-input");
 const toggleUpcomingBtn = document.getElementById("toggle-upcoming-btn");
 const pendingTotalCountEl = document.getElementById("pending-total-count");
 const globalResultsEl = document.getElementById("global-results");
-const themeToggleBtn = document.getElementById("theme-toggle");
 const exportBtn = document.getElementById("export-btn");
 const importBtn = document.getElementById("import-btn");
 const importFileEl = document.getElementById("import-file");
@@ -677,22 +675,27 @@ function checkDueTasksForNotification() {
 // ==========================================
 // ธีม, ตัวเลือกเดือน/ปี, นาฬิกา
 // ==========================================
-function applyTheme(isDark) {
-    document.body.classList.toggle("dark-mode", isDark);
-    themeToggleBtn.textContent = isDark ? "☀️" : "🌙";
-    authThemeToggleBtn.textContent = isDark ? "☀️ โหมดสว่าง" : "🌙 โหมดมืด";
+const authThemeSelectEl = document.getElementById("auth-theme-select");
+const themeSelectEl = document.getElementById("theme-select");
+const VALID_THEMES = ["light", "dark", "pastel", "matcha", "ocean", "sunset", "mocha", "cyberpunk"];
+
+function applyTheme(themeName) {
+    const selected = VALID_THEMES.includes(themeName) ? themeName : "light";
+    document.body.dataset.theme = selected;
+    if (themeSelectEl) themeSelectEl.value = selected;
+    if (authThemeSelectEl) authThemeSelectEl.value = selected;
 }
 
-applyTheme(localStorage.getItem(THEME_KEY) === "dark");
+applyTheme(localStorage.getItem(THEME_KEY) || "light");
 
-function toggleThemeHandler() {
-    const isDark = !document.body.classList.contains("dark-mode");
-    applyTheme(isDark);
-    localStorage.setItem(THEME_KEY, isDark ? "dark" : "light");
+function handleThemeChange(event) {
+    const newTheme = event.target.value;
+    applyTheme(newTheme);
+    localStorage.setItem(THEME_KEY, newTheme);
 }
 
-themeToggleBtn.addEventListener("click", toggleThemeHandler);
-authThemeToggleBtn.addEventListener("click", toggleThemeHandler);
+themeSelectEl.addEventListener("change", handleThemeChange);
+authThemeSelectEl.addEventListener("change", handleThemeChange);
 
 function initSelectors() {
     thaiMonths.forEach((m, idx) => {

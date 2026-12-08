@@ -30,7 +30,10 @@
     --cat-health: #8764b8;
 }
 
-body.dark-mode {
+/* ==========================================
+   ชุดธีมสีทั้งหมด (แทนที่ body.dark-mode เดิม)
+   ========================================== */
+body[data-theme="dark"] {
     --win-bg-wallpaper: linear-gradient(135deg, #0f172a 0%, #182234 50%, #1e1b2e 100%);
     --win-surface: rgba(32, 32, 32, 0.82);
     --win-titlebar-bg: rgba(24, 24, 24, 0.55);
@@ -51,12 +54,174 @@ body.dark-mode {
     --win-personal-holiday: #c084fc;
     --win-personal-holiday-bg: rgba(192, 132, 252, 0.16);
     --win-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
-
     --cat-general: #94a3b8;
     --cat-work: #4cc2ff;
     --cat-personal: #4ade80;
     --cat-finance: #fb923c;
     --cat-health: #c084fc;
+}
+
+body[data-theme="pastel"] {
+    --win-bg-wallpaper: linear-gradient(135deg, #ffd6e7 0%, #fff0f6 45%, #e2d9ff 100%);
+    --win-surface: rgba(255, 250, 253, 0.82);
+    --win-titlebar-bg: rgba(255, 240, 248, 0.65);
+    --win-card: rgba(255, 255, 255, 0.86);
+    --win-card-item: #ffffff;
+    --win-card-hover: #fff2f8;
+    --win-cell-bg: rgba(255, 245, 250, 0.72);
+    --win-border: rgba(219, 112, 147, 0.14);
+    --win-border-strong: rgba(219, 112, 147, 0.24);
+    --win-window-border: rgba(255, 255, 255, 0.85);
+    --win-accent: #d9468f;
+    --win-accent-hover: #be3479;
+    --win-accent-soft: rgba(217, 70, 143, 0.14);
+    --win-text-primary: #4a2c3d;
+    --win-text-secondary: #7e5a6e;
+    --win-holiday-text: #e11d48;
+    --win-holiday-bg: rgba(225, 29, 72, 0.1);
+    --win-personal-holiday: #8b5cf6;
+    --win-personal-holiday-bg: rgba(139, 92, 246, 0.13);
+}
+
+body[data-theme="matcha"] {
+    --win-bg-wallpaper: linear-gradient(135deg, #d8ebd9 0%, #f1f7f0 50%, #e4ecd6 100%);
+    --win-surface: rgba(248, 252, 247, 0.84);
+    --win-titlebar-bg: rgba(235, 245, 234, 0.65);
+    --win-card: rgba(255, 255, 255, 0.88);
+    --win-card-item: #ffffff;
+    --win-card-hover: #eff7ee;
+    --win-cell-bg: rgba(242, 249, 241, 0.72);
+    --win-border: rgba(45, 106, 79, 0.12);
+    --win-border-strong: rgba(45, 106, 79, 0.22);
+    --win-window-border: rgba(255, 255, 255, 0.85);
+    --win-accent: #2d6a4f;
+    --win-accent-hover: #1b4332;
+    --win-accent-soft: rgba(45, 106, 79, 0.14);
+    --win-text-primary: #1b3024;
+    --win-text-secondary: #526b5c;
+}
+
+body[data-theme="ocean"] {
+    --win-bg-wallpaper: linear-gradient(135deg, #bae6fd 0%, #e0f2fe 50%, #ccfbf1 100%);
+    --win-surface: rgba(245, 251, 255, 0.82);
+    --win-titlebar-bg: rgba(224, 242, 254, 0.65);
+    --win-card: rgba(255, 255, 255, 0.86);
+    --win-card-item: #ffffff;
+    --win-card-hover: #ecfeff;
+    --win-cell-bg: rgba(236, 250, 255, 0.72);
+    --win-border: rgba(2, 132, 199, 0.13);
+    --win-border-strong: rgba(2, 132, 199, 0.24);
+    --win-window-border: rgba(255, 255, 255, 0.85);
+    --win-accent: #0284c7;
+    --win-accent-hover: #0369a1;
+    --win-accent-soft: rgba(2, 132, 199, 0.14);
+    --win-text-primary: #0f293a;
+    --win-text-secondary: #47687c;
+}
+
+body[data-theme="sunset"] {
+    --win-bg-wallpaper: linear-gradient(135deg, #fed7aa 0%, #ffedd5 45%, #fecdd3 100%);
+    --win-surface: rgba(255, 250, 245, 0.84);
+    --win-titlebar-bg: rgba(255, 237, 213, 0.65);
+    --win-card: rgba(255, 255, 255, 0.86);
+    --win-card-item: #ffffff;
+    --win-card-hover: #fff7ed;
+    --win-cell-bg: rgba(255, 245, 235, 0.72);
+    --win-border: rgba(234, 88, 12, 0.13);
+    --win-border-strong: rgba(234, 88, 12, 0.24);
+    --win-window-border: rgba(255, 255, 255, 0.85);
+    --win-accent: #ea580c;
+    --win-accent-hover: #c2410c;
+    --win-accent-soft: rgba(234, 88, 12, 0.14);
+    --win-text-primary: #3b1d0e;
+    --win-text-secondary: #7c533e;
+}
+
+body[data-theme="mocha"] {
+    --win-bg-wallpaper: linear-gradient(135deg, #2b211b 0%, #3a2d25 50%, #241b16 100%);
+    --win-surface: rgba(48, 38, 32, 0.86);
+    --win-titlebar-bg: rgba(36, 28, 23, 0.65);
+    --win-card: rgba(62, 50, 42, 0.85);
+    --win-card-item: #46382f;
+    --win-card-hover: rgba(84, 69, 59, 0.95);
+    --win-cell-bg: rgba(68, 55, 46, 0.6);
+    --win-border: rgba(245, 222, 199, 0.1);
+    --win-border-strong: rgba(245, 222, 199, 0.18);
+    --win-window-border: rgba(245, 222, 199, 0.15);
+    --win-accent: #e0a96d;
+    --win-accent-hover: #d19656;
+    --win-accent-soft: rgba(224, 169, 109, 0.18);
+    --win-text-primary: #f7ede2;
+    --win-text-secondary: #cbb8a6;
+    --win-holiday-text: #ff8a80;
+    --win-holiday-bg: rgba(255, 138, 128, 0.15);
+    --win-personal-holiday: #d8b4fe;
+    --win-personal-holiday-bg: rgba(216, 180, 254, 0.16);
+    --win-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+    --cat-general: #cbb8a6;
+    --cat-work: #7dd3fc;
+    --cat-personal: #86efac;
+    --cat-finance: #fdba74;
+    --cat-health: #d8b4fe;
+}
+
+body[data-theme="cyberpunk"] {
+    --win-bg-wallpaper: linear-gradient(135deg, #090514 0%, #160b2e 50%, #09192f 100%);
+    --win-surface: rgba(20, 14, 38, 0.85);
+    --win-titlebar-bg: rgba(13, 9, 26, 0.7);
+    --win-card: rgba(30, 21, 56, 0.84);
+    --win-card-item: #241844;
+    --win-card-hover: rgba(48, 34, 88, 0.95);
+    --win-cell-bg: rgba(34, 24, 64, 0.6);
+    --win-border: rgba(244, 63, 94, 0.2);
+    --win-border-strong: rgba(34, 211, 238, 0.32);
+    --win-window-border: rgba(34, 211, 238, 0.25);
+    --win-accent: #22d3ee;
+    --win-accent-hover: #06b6d4;
+    --win-accent-soft: rgba(34, 211, 238, 0.18);
+    --win-text-primary: #f8fafc;
+    --win-text-secondary: #a5b4fc;
+    --win-holiday-text: #fb7185;
+    --win-holiday-bg: rgba(251, 113, 133, 0.18);
+    --win-personal-holiday: #e879f9;
+    --win-personal-holiday-bg: rgba(232, 121, 249, 0.18);
+    --win-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+    --cat-general: #a5b4fc;
+    --cat-work: #22d3ee;
+    --cat-personal: #34d399;
+    --cat-finance: #fbbf24;
+    --cat-health: #e879f9;
+}
+
+/* ปรับสีตัวอักษรปุ่มหลักและวันที่ปัจจุบันให้ตัดกับสี Accent สว่างในธีมโทนมืด */
+body[data-theme="dark"] .win-btn-primary,
+body[data-theme="mocha"] .win-btn-primary,
+body[data-theme="cyberpunk"] .win-btn-primary,
+body[data-theme="dark"] .filter-chip.active,
+body[data-theme="mocha"] .filter-chip.active,
+body[data-theme="cyberpunk"] .filter-chip.active {
+    color: #0b192c;
+    font-weight: 600;
+}
+
+body[data-theme="dark"] .day-cell.today .day-number,
+body[data-theme="mocha"] .day-cell.today .day-number,
+body[data-theme="cyberpunk"] .day-cell.today .day-number {
+    color: #0b192c !important;
+}
+
+/* จัดสไตล์ตัวเลือกธีม */
+.theme-selector-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--win-text-secondary);
+}
+
+.theme-titlebar-select {
+    padding: 3px 6px;
+    font-size: 12px;
 }
 
 * {
