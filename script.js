@@ -85,6 +85,11 @@ let realtimeChannel = null;
 let allTasks = [];
 let customHolidays = [];
 
+// ตัวแปรป้องกัน ID ชน, AudioContext รั่ว และ Race Condition
+let idSequence = 0;
+let sharedAudioCtx = null;
+const inFlightTaskIds = new Set();
+
 const THEME_KEY = "win11_calendar_theme";
 
 // Auth DOM Elements
@@ -158,13 +163,38 @@ const holidayRepeatInputEl = document.getElementById("holiday-repeat-input");
 const closeHolidayModalBtn = document.getElementById("close-holiday-modal-btn");
 const cancelHolidayModalBtn = document.getElementById("cancel-holiday-modal-btn");
 
+// สร้างเลข ID 15 หลักที่ไม่ชนกันและไม่เกิน Number.MAX_SAFE_INTEGER
 function generateUniqueId() {
-    return Date.now() * 1000 + Math.floor(Math.random() * 1000);
+    idSequence = (idSequence + 1) % 100;
+    return Date.now() * 100 + idSequence;
 }
 
 function setSyncStatus(state, text) {
     syncStatusEl.className = `sync-badge ${state}`;
     syncStatusEl.textContent = text;
+}
+
+// ==========================================
+// Toast Notification สไตล์ Windows 11 (แทน alert)
+// ==========================================
+function showToast(message, type = "info") {
+    let container = document.getElementById("win-toast-container");
+    if (!container) {
+        container = document.createElement("div");
+        container.id = "win-toast-container";
+        container.className = "win-toast-container";
+        document.body.appendChild(container);
+    }
+
+    const toast = document.createElement("div");
+    toast.className = `win-toast ${type}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.classList.add("fade-out");
+        toast.addEventListener("transitionend", () => toast.remove(), { once: true });
+    }, 3200);
 }
 
 // ==========================================
@@ -251,6 +281,7 @@ function onUserSignedOut() {
     currentUser = null;
     allTasks = [];
     customHolidays = [];
+    inFlightTaskIds.clear();
     if (realtimeChannel) {
         supabaseClient.removeChannel(realtimeChannel);
         realtimeChannel = null;
@@ -371,7 +402,7 @@ function getCustomHolidaysForDate(year, month, date) {
 }
 
 // ==========================================
-// Supabase Sync (แยกตาม user_id อัตโนมัติผ่าน RLS)
+// Supabase Sync (ป้องกัน Race Condition)
 // ==========================================
 async function fetchAllFromSupabase() {
     if (!currentUser || !window.supabase) return;
@@ -390,7 +421,18 @@ async function fetchAllFromSupabase() {
     }
 
     syncStatusEl.title = "เชื่อมต่อฐานข้อมูลส่วนตัวเรียบร้อย";
-    allTasks = tasksRes.data.map(normalizeRow);
+
+    // Merge ข้อมูลจาก Cloud โดยไม่ทับรายการที่ผู้ใช้กำลังแก้ไขค้างอยู่ (inFlightTaskIds)
+    const serverTasks = tasksRes.data.map(normalizeRow);
+    const mergedMap = new Map(serverTasks.map(t => [t.id, t]));
+
+    allTasks.forEach(localTask => {
+        if (inFlightTaskIds.has(localTask.id)) {
+            mergedMap.set(localTask.id, localTask);
+        }
+    });
+
+    allTasks = Array.from(mergedMap.values()).sort((a, b) => a.id - b.id);
     saveLocalCache();
 
     if (!holidaysRes.error && holidaysRes.data) {
@@ -418,6 +460,9 @@ function setupRealtimeSync() {
             "postgres_changes",
             { event: "*", schema: "public", table: "calendar_tasks", filter: `user_id=eq.${currentUser.id}` },
             (payload) => {
+                const recordId = Number(payload.new?.id || payload.old?.id);
+                if (inFlightTaskIds.has(recordId)) return;
+
                 if (payload.eventType === "INSERT") {
                     const incoming = normalizeRow(payload.new);
                     if (!allTasks.some(t => t.id === incoming.id)) allTasks.push(incoming);
@@ -427,7 +472,7 @@ function setupRealtimeSync() {
                     if (idx !== -1) allTasks[idx] = updated;
                     else allTasks.push(updated);
                 } else if (payload.eventType === "DELETE") {
-                    allTasks = allTasks.filter(t => t.id !== Number(payload.old.id));
+                    allTasks = allTasks.filter(t => t.id !== recordId);
                 }
                 saveLocalCache();
                 refreshAllViews();
@@ -454,6 +499,7 @@ function setupRealtimeSync() {
 
 syncNowBtn.addEventListener("click", fetchAllFromSupabase);
 
+// อัปเดตเต็มรูปแบบ (ใช้เมื่อเปลี่ยนวัน ย้ายวัน เพิ่ม/ลบงาน หรือซิงก์ข้อมูล)
 function refreshAllViews() {
     renderCountdownWidget();
     renderCalendar(currentMonth, currentYear);
@@ -461,8 +507,16 @@ function refreshAllViews() {
     refreshGlobalView();
 }
 
+// อัปเดตเฉพาะส่วนที่จำเป็น (ใช้ตอนติ๊กถูกหน้างาน/รายการย่อย เพื่อไม่ให้วาดปฏิทินใหม่ทั้งเดือน)
+function refreshAfterTaskToggle(dateKey) {
+    renderTaskPanel();
+    updateDayCellMeta(dateKey);
+    renderCountdownWidget();
+    refreshGlobalView();
+}
+
 // ==========================================
-// วิดเจ็ตนับถอยหลังวันสำคัญ (Countdown Widget)
+// วิดเจ็ตนับถอยหลังวันสำคัญ (รองรับงานทำซ้ำด้วย)
 // ==========================================
 function renderCountdownWidget() {
     countdownListEl.innerHTML = "";
@@ -483,22 +537,20 @@ function renderCountdownWidget() {
 
         const customs = getCustomHolidaysForDate(y, m, d);
         customs.forEach(c => upcomingEvents.push({ diffDays: offset, title: `🎉 ${c.name}`, dateKey }));
-    }
 
-    allTasks.forEach(t => {
-        if (!t.done && (!t.repeat || t.repeat === "none") && (t.priority === "urgent" || t.priority === "important")) {
-            const [ty, tm, td] = t.date_key.split("-").map(Number);
-            const taskDate = new Date(ty, tm - 1, td);
-            const diffDays = Math.round((taskDate - todayMidnight) / (1000 * 60 * 60 * 24));
-            if (diffDays >= 0 && diffDays <= 45) {
-                upcomingEvents.push({
-                    diffDays,
-                    title: `${t.priority === "urgent" ? "🔥" : "⭐"} ${t.text}`,
-                    dateKey: t.date_key
-                });
+        // รวมงานสำคัญ/ด่วน ทั้งแบบปกติและแบบทำซ้ำที่ยังไม่เสร็จในวันนั้น
+        allTasks.forEach(t => {
+            if ((t.priority === "urgent" || t.priority === "important") && doesTaskOccurOnDate(t, dateKey)) {
+                if (!isTaskDoneOnDate(t, dateKey)) {
+                    upcomingEvents.push({
+                        diffDays: offset,
+                        title: `${t.priority === "urgent" ? "🔥" : "⭐"} ${t.text}`,
+                        dateKey
+                    });
+                }
             }
-        }
-    });
+        });
+    }
 
     upcomingEvents.sort((a, b) => a.diffDays - b.diffDays);
     const topEvents = upcomingEvents.slice(0, 6);
@@ -531,7 +583,7 @@ function renderCountdownWidget() {
 }
 
 // ==========================================
-// Smart Quick-Add & Notification
+// Smart Quick-Add & Notification (ใช้ sharedAudioCtx)
 // ==========================================
 function parseQuickAddInput(rawText) {
     let text = rawText.trim();
@@ -570,7 +622,7 @@ function updateNotifyButtonUI() {
 notifyBtn.addEventListener("click", async () => {
     if (!("Notification" in window)) return;
     if (Notification.permission === "granted") {
-        alert("ระบบแจ้งเตือนเปิดใช้งานอยู่แล้วครับ เมื่อถึงเวลานัดจะเด้งเตือนอัตโนมัติ");
+        showToast("ระบบแจ้งเตือนเปิดใช้งานอยู่แล้ว เมื่อถึงเวลานัดจะแจ้งเตือนอัตโนมัติ", "info");
         return;
     }
     const perm = await Notification.requestPermission();
@@ -582,17 +634,24 @@ notifyBtn.addEventListener("click", async () => {
 
 function playNotificationBeep() {
     try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        if (!sharedAudioCtx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            sharedAudioCtx = new AudioCtx();
+        }
+        if (sharedAudioCtx.state === "suspended") {
+            sharedAudioCtx.resume();
+        }
+        const osc = sharedAudioCtx.createOscillator();
+        const gain = sharedAudioCtx.createGain();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
+        osc.frequency.setValueAtTime(880, sharedAudioCtx.currentTime);
+        gain.gain.setValueAtTime(0.08, sharedAudioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, sharedAudioCtx.currentTime + 0.4);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(sharedAudioCtx.destination);
         osc.start();
-        osc.stop(ctx.currentTime + 0.4);
+        osc.stop(sharedAudioCtx.currentTime + 0.4);
     } catch {}
 }
 
@@ -664,7 +723,7 @@ function initSelectors() {
 
 function updateClockAndChecks() {
     const now = new Date();
-    const timeStr = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit"});
+    const timeStr = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     liveClockEl.textContent = `${now.getDate()} ${thaiMonths[now.getMonth()]} ${now.getFullYear() + 543} • ${timeStr} น.`;
     checkDueTasksForNotification();
 }
@@ -672,12 +731,12 @@ function updateClockAndChecks() {
 updateClockAndChecks();
 setInterval(updateClockAndChecks, 1000);
 
-// อัปเดตเวลาทันทีเมื่อสลับกลับมาที่แท็บนี้
 document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
         updateClockAndChecks();
     }
 });
+
 function formatDateKey(year, month, date) {
     return `${year}-${String(month + 1).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
 }
@@ -705,8 +764,49 @@ function getOfficialHolidayName(year, month, date) {
 }
 
 // ==========================================
-// เรนเดอร์ปฏิทิน + จุดสีหมวดหมู่ + Drag & Drop
+// เรนเดอร์ปฏิทิน + อัปเดตจุดสีเฉพาะช่องวันที่
 // ==========================================
+function buildDayCellMetaElement(dayTasks) {
+    if (dayTasks.length === 0) return null;
+
+    const bottomMeta = document.createElement("div");
+    bottomMeta.className = "cell-bottom-meta";
+
+    const dotsWrap = document.createElement("div");
+    dotsWrap.className = "category-dots";
+    const uniqueCats = [...new Set(dayTasks.map(t => t.category || "general"))];
+    uniqueCats.forEach(cat => {
+        const dot = document.createElement("span");
+        dot.className = `dot cat-${cat}`;
+        dot.title = categoryLabels[cat] || cat;
+        dotsWrap.appendChild(dot);
+    });
+    bottomMeta.appendChild(dotsWrap);
+
+    const pendingCount = dayTasks.filter(t => !t.isDoneToday).length;
+    const badge = document.createElement("div");
+    badge.className = "task-badge" + (pendingCount === 0 ? " all-done" : "");
+    badge.textContent = pendingCount > 0
+        ? `${pendingCount}/${dayTasks.length} งาน`
+        : `✓ ครบ ${dayTasks.length}`;
+    bottomMeta.appendChild(badge);
+
+    return bottomMeta;
+}
+
+// อัปเดตตัวเลขงาน/จุดสีเฉพาะช่องวันที่ที่ระบุ โดยไม่ต้องวาดปฏิทินใหม่ทั้งหมด
+function updateDayCellMeta(dateKey) {
+    const cell = calendarBodyEl.querySelector(`.day-cell[data-date-key="${dateKey}"]`);
+    if (!cell) return;
+
+    const oldMeta = cell.querySelector(".cell-bottom-meta");
+    if (oldMeta) oldMeta.remove();
+
+    const dayTasks = getTasksForDate(dateKey);
+    const newMeta = buildDayCellMetaElement(dayTasks);
+    if (newMeta) cell.appendChild(newMeta);
+}
+
 function renderCalendar(month, year) {
     monthSelectEl.value = month;
     yearSelectEl.value = year;
@@ -735,6 +835,7 @@ function renderCalendar(month, year) {
 
         const cell = document.createElement("div");
         cell.className = "day-cell";
+        cell.dataset.dateKey = dateKey;
         if (dayOfWeek === 0) cell.classList.add("sunday");
         if (officialHoliday) cell.classList.add("holiday");
         if (personalHolidays.length > 0) cell.classList.add("personal-holiday");
@@ -764,35 +865,15 @@ function renderCalendar(month, year) {
             monthHolidays.push({ day, name: ph.name, isPersonal: true, id: ph.id });
         });
 
-        if (dayTasks.length > 0) {
-            const bottomMeta = document.createElement("div");
-            bottomMeta.className = "cell-bottom-meta";
-
-            const dotsWrap = document.createElement("div");
-            dotsWrap.className = "category-dots";
-            const uniqueCats = [...new Set(dayTasks.map(t => t.category || "general"))];
-            uniqueCats.forEach(cat => {
-                const dot = document.createElement("span");
-                dot.className = `dot cat-${cat}`;
-                dot.title = categoryLabels[cat] || cat;
-                dotsWrap.appendChild(dot);
-            });
-            bottomMeta.appendChild(dotsWrap);
-
-            const pendingCount = dayTasks.filter(t => !t.isDoneToday).length;
-            const badge = document.createElement("div");
-            badge.className = "task-badge" + (pendingCount === 0 ? " all-done" : "");
-            badge.textContent = pendingCount > 0
-                ? `${pendingCount}/${dayTasks.length} งาน`
-                : `✓ ครบ ${dayTasks.length}`;
-            bottomMeta.appendChild(badge);
-
-            cell.appendChild(bottomMeta);
-        }
+        const bottomMeta = buildDayCellMetaElement(dayTasks);
+        if (bottomMeta) cell.appendChild(bottomMeta);
 
         cell.addEventListener("click", () => {
+            if (selectedDateKey === dateKey) return;
+            const prevSelected = calendarBodyEl.querySelector(".day-cell.selected");
+            if (prevSelected) prevSelected.classList.remove("selected");
+            cell.classList.add("selected");
             selectedDateKey = dateKey;
-            renderCalendar(currentMonth, currentYear);
             renderTaskPanel();
         });
 
@@ -821,6 +902,11 @@ async function moveTaskToDate(taskId, targetDateKey) {
     const task = allTasks.find(t => t.id === taskId);
     if (!task || task.date_key === targetDateKey) return;
 
+    const prevDateKey = task.date_key;
+    const prevSelectedKey = selectedDateKey;
+    const prevYear = currentYear;
+    const prevMonth = currentMonth;
+
     task.date_key = targetDateKey;
     selectedDateKey = targetDateKey;
     const [y, m] = targetDateKey.split("-").map(Number);
@@ -830,12 +916,27 @@ async function moveTaskToDate(taskId, targetDateKey) {
     saveLocalCache();
     refreshAllViews();
 
+    inFlightTaskIds.add(task.id);
     setSyncStatus("", "⏳ กำลังย้ายวัน...");
     const { error } = await supabaseClient
         .from("calendar_tasks")
         .update({ date_key: targetDateKey })
         .eq("id", task.id);
-    setSyncStatus(error ? "offline" : "online", error ? "⚠️ ย้ายวันล้มเหลว" : "☁️ ซิงก์แล้ว");
+    inFlightTaskIds.delete(task.id);
+
+    if (error) {
+        // Rollback หากบันทึกไม่สำเร็จ
+        task.date_key = prevDateKey;
+        selectedDateKey = prevSelectedKey;
+        currentYear = prevYear;
+        currentMonth = prevMonth;
+        saveLocalCache();
+        refreshAllViews();
+        setSyncStatus("offline", "⚠️ ย้ายวันล้มเหลว");
+        showToast("ย้ายวันไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต", "error");
+    } else {
+        setSyncStatus("online", "☁️ ซิงก์แล้ว");
+    }
 }
 
 // ==========================================
@@ -853,6 +954,7 @@ function sortTasks(tasks) {
 }
 
 function renderTaskPanel() {
+    const prevScrollTop = taskListEl.scrollTop;
     selectedDateTitleEl.textContent = `✓ สิ่งที่ต้องทำ • ${formatThaiDateFromKey(selectedDateKey)}`;
     taskListEl.innerHTML = "";
 
@@ -903,6 +1005,9 @@ function renderTaskPanel() {
             const masterTask = allTasks.find(t => t.id === task.id);
             if (!masterTask) return;
 
+            const prevDone = masterTask.done;
+            const prevCompletedDates = [...(masterTask.completed_dates || [])];
+            const targetDate = selectedDateKey;
             const isChecked = checkbox.checked;
             let updatePayload = {};
 
@@ -911,21 +1016,34 @@ function renderTaskPanel() {
                 updatePayload = { done: isChecked };
             } else {
                 const set = new Set(masterTask.completed_dates || []);
-                if (isChecked) set.add(selectedDateKey);
-                else set.delete(selectedDateKey);
+                if (isChecked) set.add(targetDate);
+                else set.delete(targetDate);
                 masterTask.completed_dates = Array.from(set);
                 updatePayload = { completed_dates: masterTask.completed_dates };
             }
 
             saveLocalCache();
-            refreshAllViews();
+            refreshAfterTaskToggle(targetDate);
 
+            inFlightTaskIds.add(masterTask.id);
             setSyncStatus("", "⏳ กำลังบันทึก...");
             const { error } = await supabaseClient
                 .from("calendar_tasks")
                 .update(updatePayload)
                 .eq("id", masterTask.id);
-            setSyncStatus(error ? "offline" : "online", error ? "⚠️ บันทึกล้มเหลว" : "☁️ ซิงก์แล้ว");
+            inFlightTaskIds.delete(masterTask.id);
+
+            if (error) {
+                // Rollback สถานะติ๊กถูก
+                masterTask.done = prevDone;
+                masterTask.completed_dates = prevCompletedDates;
+                saveLocalCache();
+                refreshAfterTaskToggle(targetDate);
+                setSyncStatus("offline", "⚠️ บันทึกล้มเหลว");
+                showToast("บันทึกสถานะงานไม่สำเร็จ กรุณาลองใหม่", "error");
+            } else {
+                setSyncStatus("online", "☁️ ซิงก์แล้ว");
+            }
         });
 
         const contentWrap = document.createElement("div");
@@ -997,16 +1115,28 @@ function renderTaskPanel() {
         deleteBtn.textContent = "ลบ";
         deleteBtn.title = "ลบรายการนี้";
         deleteBtn.addEventListener("click", async () => {
+            const backupTasks = [...allTasks];
             allTasks = allTasks.filter(t => t.id !== task.id);
             saveLocalCache();
             refreshAllViews();
 
+            inFlightTaskIds.add(task.id);
             setSyncStatus("", "⏳ กำลังลบ...");
             const { error } = await supabaseClient
                 .from("calendar_tasks")
                 .delete()
                 .eq("id", task.id);
-            setSyncStatus(error ? "offline" : "online", error ? "⚠️ ลบล้มเหลว" : "☁️ ซิงก์แล้ว");
+            inFlightTaskIds.delete(task.id);
+
+            if (error) {
+                allTasks = backupTasks;
+                saveLocalCache();
+                refreshAllViews();
+                setSyncStatus("offline", "⚠️ ลบล้มเหลว");
+                showToast("ลบรายการไม่สำเร็จ กรุณาลองใหม่", "error");
+            } else {
+                setSyncStatus("online", "☁️ ซิงก์แล้ว");
+            }
         });
 
         actions.appendChild(editBtn);
@@ -1030,16 +1160,29 @@ function renderTaskPanel() {
                 subCheck.addEventListener("change", async () => {
                     const masterTask = allTasks.find(t => t.id === task.id);
                     if (!masterTask) return;
+
+                    const prevSubDone = masterTask.subtasks[subIdx].done;
                     masterTask.subtasks[subIdx].done = subCheck.checked;
                     saveLocalCache();
                     renderTaskPanel();
 
+                    inFlightTaskIds.add(masterTask.id);
                     setSyncStatus("", "⏳ กำลังบันทึก...");
                     const { error } = await supabaseClient
                         .from("calendar_tasks")
                         .update({ subtasks: masterTask.subtasks })
                         .eq("id", masterTask.id);
-                    setSyncStatus(error ? "offline" : "online", error ? "⚠️ บันทึกล้มเหลว" : "☁️ ซิงก์แล้ว");
+                    inFlightTaskIds.delete(masterTask.id);
+
+                    if (error) {
+                        masterTask.subtasks[subIdx].done = prevSubDone;
+                        saveLocalCache();
+                        renderTaskPanel();
+                        setSyncStatus("offline", "⚠️ บันทึกล้มเหลว");
+                        showToast("บันทึกรายการย่อยไม่สำเร็จ", "error");
+                    } else {
+                        setSyncStatus("online", "☁️ ซิงก์แล้ว");
+                    }
                 });
 
                 const subText = document.createElement("span");
@@ -1056,6 +1199,9 @@ function renderTaskPanel() {
 
         taskListEl.appendChild(li);
     });
+
+    // คืนตำแหน่ง Scroll เดิมไม่ให้เด้งกลับด้านบน
+    taskListEl.scrollTop = prevScrollTop;
 }
 
 // ==========================================
@@ -1162,8 +1308,11 @@ editFormEl.addEventListener("submit", async (e) => {
 
     if (!updatedFields.text || !updatedFields.date_key) return;
 
-    Object.assign(editingTask, updatedFields);
-    const targetId = editingTask.id;
+    const targetTask = editingTask;
+    const prevSnapshot = JSON.parse(JSON.stringify(targetTask));
+    const targetId = targetTask.id;
+
+    Object.assign(targetTask, updatedFields);
 
     selectedDateKey = updatedFields.date_key;
     const [y, m] = selectedDateKey.split("-").map(Number);
@@ -1174,12 +1323,23 @@ editFormEl.addEventListener("submit", async (e) => {
     saveLocalCache();
     refreshAllViews();
 
+    inFlightTaskIds.add(targetId);
     setSyncStatus("", "⏳ กำลังบันทึก...");
     const { error } = await supabaseClient
         .from("calendar_tasks")
         .update(updatedFields)
         .eq("id", targetId);
-    setSyncStatus(error ? "offline" : "online", error ? "⚠️ บันทึกล้มเหลว" : "☁️ ซิงก์แล้ว");
+    inFlightTaskIds.delete(targetId);
+
+    if (error) {
+        Object.assign(targetTask, prevSnapshot);
+        saveLocalCache();
+        refreshAllViews();
+        setSyncStatus("offline", "⚠️ บันทึกล้มเหลว");
+        showToast("บันทึกการแก้ไขไม่สำเร็จ กรุณาลองใหม่", "error");
+    } else {
+        setSyncStatus("online", "☁️ ซิงก์แล้ว");
+    }
 });
 
 // ==========================================
@@ -1229,11 +1389,20 @@ holidayFormEl.addEventListener("submit", async (e) => {
     const { error } = await supabaseClient
         .from("custom_holidays")
         .insert([newHoliday]);
-    setSyncStatus(error ? "offline" : "online", error ? "⚠️ บันทึกล้มเหลว" : "☁️ ซิงก์แล้ว");
+
+    if (error) {
+        customHolidays = customHolidays.filter(h => h.id !== newHoliday.id);
+        saveCustomHolidaysCache();
+        refreshAllViews();
+        setSyncStatus("offline", "⚠️ บันทึกล้มเหลว");
+        showToast("บันทึกวันสำคัญไม่สำเร็จ กรุณาลองใหม่", "error");
+    } else {
+        setSyncStatus("online", "☁️ ซิงก์แล้ว");
+    }
 });
 
 // ==========================================
-// เพิ่มงานใหม่ & ตัวกรอง
+// เพิ่มงานใหม่ & ล้างที่เสร็จแล้ว & ตัวกรอง
 // ==========================================
 taskFormEl.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1268,30 +1437,74 @@ taskFormEl.addEventListener("submit", async (event) => {
     taskRepeatEl.value = "none";
     refreshAllViews();
 
+    inFlightTaskIds.add(newTask.id);
     setSyncStatus("", "⏳ กำลังบันทึก...");
     const { error } = await supabaseClient
         .from("calendar_tasks")
         .insert([newTask]);
-    setSyncStatus(error ? "offline" : "online", error ? "⚠️ บันทึกล้มเหลว" : "☁️ ซิงก์แล้ว");
+    inFlightTaskIds.delete(newTask.id);
+
+    if (error) {
+        allTasks = allTasks.filter(t => t.id !== newTask.id);
+        saveLocalCache();
+        refreshAllViews();
+        setSyncStatus("offline", "⚠️ บันทึกล้มเหลว");
+        showToast("เพิ่มรายการไม่สำเร็จ กรุณาลองใหม่", "error");
+    } else {
+        setSyncStatus("online", "☁️ ซิงก์แล้ว");
+    }
 });
 
 clearDoneBtn.addEventListener("click", async () => {
+    const targetDate = selectedDateKey;
+    const backupTasks = JSON.parse(JSON.stringify(allTasks));
+
+    // 1. งานปกติที่เสร็จแล้วในวันนี้ (ลบออก)
     const doneNonRepeatIds = allTasks
-        .filter(t => t.date_key === selectedDateKey && (!t.repeat || t.repeat === "none") && t.done)
+        .filter(t => t.date_key === targetDate && (!t.repeat || t.repeat === "none") && t.done)
         .map(t => t.id);
 
-    if (doneNonRepeatIds.length === 0) return;
+    // 2. งานทำซ้ำที่ติ๊กเสร็จในวันนี้ (ล้างสถานะเสร็จของวันนี้)
+    const doneRepeatTasks = allTasks.filter(
+        t => t.repeat && t.repeat !== "none" && doesTaskOccurOnDate(t, targetDate) && isTaskDoneOnDate(t, targetDate)
+    );
+
+    if (doneNonRepeatIds.length === 0 && doneRepeatTasks.length === 0) return;
 
     allTasks = allTasks.filter(t => !doneNonRepeatIds.includes(t.id));
+    doneRepeatTasks.forEach(t => {
+        t.completed_dates = (t.completed_dates || []).filter(d => d !== targetDate);
+    });
+
     saveLocalCache();
     refreshAllViews();
 
-    setSyncStatus("", "⏳ กำลังลบ...");
-    const { error } = await supabaseClient
-        .from("calendar_tasks")
-        .delete()
-        .in("id", doneNonRepeatIds);
-    setSyncStatus(error ? "offline" : "online", error ? "⚠️ ลบล้มเหลว" : "☁️ ซิงก์แล้ว");
+    setSyncStatus("", "⏳ กำลังล้างรายการ...");
+    const requests = [];
+
+    if (doneNonRepeatIds.length > 0) {
+        requests.push(
+            supabaseClient.from("calendar_tasks").delete().in("id", doneNonRepeatIds)
+        );
+    }
+    doneRepeatTasks.forEach(t => {
+        requests.push(
+            supabaseClient.from("calendar_tasks").update({ completed_dates: t.completed_dates }).eq("id", t.id)
+        );
+    });
+
+    const results = await Promise.all(requests);
+    const hasError = results.some(r => r.error);
+
+    if (hasError) {
+        allTasks = backupTasks;
+        saveLocalCache();
+        refreshAllViews();
+        setSyncStatus("offline", "⚠️ ล้างรายการล้มเหลว");
+        showToast("ล้างรายการที่เสร็จแล้วไม่สำเร็จ", "error");
+    } else {
+        setSyncStatus("online", "☁️ ซิงก์แล้ว");
+    }
 });
 
 document.querySelectorAll(".filter-chip").forEach(btn => {
@@ -1422,7 +1635,7 @@ toggleUpcomingBtn.addEventListener("click", () => {
 });
 
 // ==========================================
-// Export / Import JSON (ผูกกับ user_id ปัจจุบัน)
+// Export / Import JSON (ซิงก์ให้ตรงกับฐานข้อมูล 100%)
 // ==========================================
 exportBtn.addEventListener("click", () => {
     const backupPayload = {
@@ -1455,26 +1668,53 @@ importFileEl.addEventListener("change", (e) => {
             } else if (parsed && Array.isArray(parsed.tasks)) {
                 importedTasks = parsed.tasks.map(t => normalizeRow({ ...t, user_id: currentUser.id }));
                 importedHolidays = Array.isArray(parsed.custom_holidays)
-                    ? parsed.custom_holidays.map(h => ({ ...h, user_id: currentUser.id }))
+                    ? parsed.custom_holidays.map(h => ({ ...h, id: Number(h.id), user_id: currentUser.id }))
                     : [];
+            } else {
+                throw new Error("Invalid format");
             }
 
+            const prevTasks = [...allTasks];
+            const prevHolidays = [...customHolidays];
+
+            setSyncStatus("", "⏳ กำลังนำเข้าข้อมูล...");
+
+            // หา ID เก่าที่ไม่มีในไฟล์ที่ Import เพื่อลบออกจาก Supabase
+            const importedTaskIds = new Set(importedTasks.map(t => t.id));
+            const obsoleteTaskIds = prevTasks.filter(t => !importedTaskIds.has(t.id)).map(t => t.id);
+
+            const importedHolidayIds = new Set(importedHolidays.map(h => h.id));
+            const obsoleteHolidayIds = prevHolidays.filter(h => !importedHolidayIds.has(h.id)).map(h => h.id);
+
+            if (obsoleteTaskIds.length > 0) {
+                const { error } = await supabaseClient.from("calendar_tasks").delete().in("id", obsoleteTaskIds);
+                if (error) throw error;
+            }
             if (importedTasks.length > 0) {
-                allTasks = importedTasks;
-                saveLocalCache();
-                await supabaseClient.from("calendar_tasks").upsert(allTasks);
+                const { error } = await supabaseClient.from("calendar_tasks").upsert(importedTasks);
+                if (error) throw error;
+            }
+
+            if (obsoleteHolidayIds.length > 0) {
+                const { error } = await supabaseClient.from("custom_holidays").delete().in("id", obsoleteHolidayIds);
+                if (error) throw error;
             }
             if (importedHolidays.length > 0) {
-                customHolidays = importedHolidays;
-                saveCustomHolidaysCache();
-                await supabaseClient.from("custom_holidays").upsert(customHolidays);
+                const { error } = await supabaseClient.from("custom_holidays").upsert(importedHolidays);
+                if (error) throw error;
             }
 
+            allTasks = importedTasks;
+            customHolidays = importedHolidays;
+            saveLocalCache();
+            saveCustomHolidaysCache();
             refreshAllViews();
+
             setSyncStatus("online", "☁️ นำเข้าและซิงก์แล้ว");
-            alert("นำเข้าข้อมูลและบันทึกลงบัญชีของคุณเรียบร้อยแล้ว");
+            showToast("นำเข้าข้อมูลและซิงก์ลงบัญชีเรียบร้อยแล้ว", "success");
         } catch {
-            alert("ไฟล์ไม่ถูกต้อง กรุณาเลือกไฟล์ JSON ที่ส่งออกจากแอปนี้");
+            setSyncStatus("offline", "⚠️ นำเข้าล้มเหลว");
+            showToast("ไฟล์ไม่ถูกต้อง หรือเกิดข้อผิดพลาดในการเชื่อมต่อฐานข้อมูล", "error");
         }
         importFileEl.value = "";
     };
@@ -1523,6 +1763,7 @@ function renderHolidaySummary(monthHolidays, month) {
             delBtn.textContent = "ลบ";
             delBtn.title = "ลบวันสำคัญส่วนตัวนี้";
             delBtn.addEventListener("click", async () => {
+                const backupHolidays = [...customHolidays];
                 customHolidays = customHolidays.filter(h => h.id !== item.id);
                 saveCustomHolidaysCache();
                 refreshAllViews();
@@ -1532,7 +1773,16 @@ function renderHolidaySummary(monthHolidays, month) {
                     .from("custom_holidays")
                     .delete()
                     .eq("id", item.id);
-                setSyncStatus(error ? "offline" : "online", error ? "⚠️ ลบล้มเหลว" : "☁️ ซิงก์แล้ว");
+
+                if (error) {
+                    customHolidays = backupHolidays;
+                    saveCustomHolidaysCache();
+                    refreshAllViews();
+                    setSyncStatus("offline", "⚠️ ลบล้มเหลว");
+                    showToast("ลบวันสำคัญไม่สำเร็จ กรุณาลองใหม่", "error");
+                } else {
+                    setSyncStatus("online", "☁️ ซิงก์แล้ว");
+                }
             });
             li.appendChild(delBtn);
         }

@@ -1224,3 +1224,43 @@ body.dark-mode .filter-chip.active {
     gap: 8px;
     margin-top: 6px;
 }
+
+/* เพิ่มต่อท้ายไฟล์ style.css สำหรับ Toast Notification สไตล์ Windows 11 */
+.win-toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 2000;
+    pointer-events: none;
+}
+
+.win-toast {
+    background: var(--win-card-item);
+    color: var(--win-text-primary);
+    border: 1px solid var(--win-border-strong);
+    border-left: 4px solid var(--win-accent);
+    border-radius: var(--radius-btn);
+    box-shadow: var(--win-shadow);
+    padding: 10px 14px;
+    font-size: 13px;
+    max-width: 340px;
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.win-toast.success {
+    border-left-color: #16a34a;
+}
+
+.win-toast.error {
+    border-left-color: var(--win-holiday-text);
+}
+
+.win-toast.fade-out {
+    opacity: 0;
+    transform: translateY(8px);
+}
