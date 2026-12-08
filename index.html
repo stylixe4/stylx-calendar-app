@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ปฏิทินและงาน - Windows 11 Style</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <!-- หน้าจอเข้าสู่ระบบ / สมัครสมาชิก (Windows 11 Lock Screen Style) -->
+    <div id="auth-screen" class="auth-screen">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="auth-logo">📅</div>
+                <h1>Stylx Calendar</h1>
+                <p id="auth-subtitle">เข้าสู่ระบบเพื่อซิงก์ข้อมูลส่วนตัวของคุณ</p>
+            </div>
+
+            <div class="auth-tabs">
+                <button type="button" class="auth-tab active" data-auth-mode="login">เข้าสู่ระบบ</button>
+                <button type="button" class="auth-tab" data-auth-mode="register">สมัครสมาชิก</button>
+            </div>
+
+            <form id="auth-form" class="auth-form">
+                <label class="modal-field">
+                    <span>อีเมล</span>
+                    <input type="email" class="win-input" id="auth-email" placeholder="name@example.com" required autocomplete="email">
+                </label>
+                <label class="modal-field">
+                    <span>รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</span>
+                    <input type="password" class="win-input" id="auth-password" placeholder="••••••••" minlength="6" required autocomplete="current-password">
+                </label>
+                <div id="auth-message" class="auth-message hidden"></div>
+                <button type="submit" class="win-btn win-btn-primary auth-submit-btn" id="auth-submit-btn">เข้าสู่ระบบ</button>
+            </form>
+
+            <div class="auth-footer-actions">
+                <button type="button" class="win-icon-btn" id="auth-theme-toggle" title="สลับโหมดสว่าง / มืด">🌙 สลับธีม</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- หน้าต่างแอปหลัก (แสดงเมื่อล็อกอินแล้ว) -->
+    <div id="app-window" class="win-window hidden">
+        <!-- แถบหัวหน้าต่างสไตล์ Windows 11 -->
+        <div class="win-titlebar">
+            <div class="win-titlebar-left">
+                <span class="win-app-icon">📅</span>
+                <span>ปฏิทินและสิ่งที่ต้องทำ</span>
+                <span id="sync-status" class="sync-badge" title="สถานะการเชื่อมต่อฐานข้อมูล">⏳ กำลังเชื่อมต่อ...</span>
+            </div>
+            <div class="win-titlebar-right">
+                <span id="user-email-badge" class="user-badge" title="บัญชีที่กำลังใช้งาน"></span>
+                <span id="live-clock"></span>
+                <div class="titlebar-actions">
+                    <button type="button" class="win-icon-btn" id="notify-btn" title="เปิดการแจ้งเตือนเมื่อถึงเวลานัด">🔕</button>
+                    <button type="button" class="win-icon-btn" id="sync-now-btn" title="รีเฟรชข้อมูลจาก Cloud">🔄</button>
+                    <button type="button" class="win-icon-btn" id="export-btn" title="สำรองข้อมูล (Export JSON)">💾</button>
+                    <button type="button" class="win-icon-btn" id="import-btn" title="กู้คืนข้อมูล (Import JSON)">📂</button>
+                    <input type="file" id="import-file" accept=".json" hidden>
+                    <button type="button" class="win-icon-btn" id="theme-toggle" title="สลับโหมดสว่าง / มืด">🌙</button>
+                    <button type="button" class="win-btn win-btn-sm btn-logout" id="logout-btn" title="ออกจากระบบ">ออกจากระบบ</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="win-content">
+            <!-- คอลัมน์ซ้าย: วิดเจ็ตนับถอยหลัง + ปฏิทิน -->
+            <div class="left-column">
+                <div class="win-panel countdown-panel" id="countdown-panel">
+                    <div class="countdown-header">
+                        <span>⏳ นับถอยหลังวันสำคัญ / งานเร่งด่วน</span>
+                    </div>
+                    <div class="countdown-list" id="countdown-list"></div>
+                </div>
+
+                <div class="win-panel">
+                    <div class="calendar-header">
+                        <div class="month-year-selectors">
+                            <select id="month-select" class="win-select" aria-label="เลือกเดือน"></select>
+                            <select id="year-select" class="win-select" aria-label="เลือกปี พ.ศ."></select>
+                        </div>
+                        <div class="nav-controls">
+                            <button type="button" class="win-btn" id="prev-btn" title="เดือนก่อนหน้า">▲ ก่อนหน้า</button>
+                            <button type="button" class="win-btn" id="today-btn">วันนี้</button>
+                            <button type="button" class="win-btn" id="next-btn" title="เดือนถัดไป">▼ ถัดไป</button>
+                        </div>
+                    </div>
+
+                    <div class="calendar-weekdays">
+                        <div>อา.</div>
+                        <div>จ.</div>
+                        <div>อ.</div>
+                        <div>พ.</div>
+                        <div>พฤ.</div>
+                        <div>ศ.</div>
+                        <div>ส.</div>
+                    </div>
+
+                    <div class="calendar-grid" id="calendar-body"></div>
+
+                    <div class="calendar-footer-legend">
+                        <div class="legend-dots">
+                            <span><i class="dot cat-work"></i> งาน/เรียน</span>
+                            <span><i class="dot cat-personal"></i> ส่วนตัว</span>
+                            <span><i class="dot cat-finance"></i> การเงิน</span>
+                            <span><i class="dot cat-health"></i> สุขภาพ</span>
+                        </div>
+                        <span class="calendar-hint">💡 ลากงานมาวางบนวันที่เพื่อย้ายวันได้</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- คอลัมน์ขวา: ค้นหา, Tasks และวันหยุด -->
+            <div class="right-column">
+                <div class="win-panel search-panel">
+                    <div class="search-row">
+                        <input type="search" class="win-input" id="search-input" placeholder="🔍 ค้นหางานหรือโน้ตทั้งหมดทุกวัน...">
+                        <button type="button" class="win-btn" id="toggle-upcoming-btn" title="ดูงานที่ยังไม่เสร็จทั้งหมด">📌 งานค้าง (<span id="pending-total-count">0</span>)</button>
+                    </div>
+                    <div id="global-results" class="global-results hidden"></div>
+                </div>
+
+                <div class="win-panel">
+                    <div class="panel-header-row">
+                        <div class="panel-title" id="selected-date-title">✓ สิ่งที่ต้องทำ</div>
+                        <button type="button" class="btn-link" id="clear-done-btn" title="ลบรายการที่ทำเสร็จแล้วในวันนี้">ล้างที่เสร็จแล้ว</button>
+                    </div>
+
+                    <form class="task-form" id="task-form">
+                        <div class="task-form-main">
+                            <input type="text" class="win-input" id="task-input" placeholder="เพิ่มงาน... (เช่น 14:30 ส่งงาน !)" required>
+                            <button type="submit" class="win-btn win-btn-primary">เพิ่ม</button>
+                        </div>
+                        <div class="task-form-meta">
+                            <label class="meta-label" title="หมวดหมู่สี">
+                                <span>🎨</span>
+                                <select class="win-select win-select-sm" id="task-category">
+                                    <option value="general">ทั่วไป</option>
+                                    <option value="work">งาน/เรียน</option>
+                                    <option value="personal">ส่วนตัว</option>
+                                    <option value="finance">การเงิน/บิล</option>
+                                    <option value="health">สุขภาพ</option>
+                                </select>
+                            </label>
+                            <label class="meta-label" title="เวลา">
+                                <span>⏰</span>
+                                <input type="time" class="win-input win-input-sm" id="task-time">
+                            </label>
+                            <label class="meta-label" title="ความสำคัญ">
+                                <span>🏷️</span>
+                                <select class="win-select win-select-sm" id="task-priority">
+                                    <option value="normal">ปกติ</option>
+                                    <option value="important">สำคัญ</option>
+                                    <option value="urgent">ด่วนมาก</option>
+                                </select>
+                            </label>
+                            <label class="meta-label" title="การทำซ้ำ">
+                                <span>🔁</span>
+                                <select class="win-select win-select-sm" id="task-repeat">
+                                    <option value="none">ไม่ซ้ำ</option>
+                                    <option value="weekly">ทุกสัปดาห์</option>
+                                    <option value="monthly">ทุกเดือน</option>
+                                    <option value="yearly">ทุกปี</option>
+                                </select>
+                            </label>
+                        </div>
+                    </form>
+
+                    <div class="task-filters-row">
+                        <div class="task-filters">
+                            <button type="button" class="filter-chip active" data-filter="all">ทั้งหมด</button>
+                            <button type="button" class="filter-chip" data-filter="pending">ค้างทำ</button>
+                            <button type="button" class="filter-chip" data-filter="done">เสร็จแล้ว</button>
+                        </div>
+                        <select id="filter-category" class="win-select win-select-sm" aria-label="กรองตามหมวดหมู่">
+                            <option value="all">ทุกหมวดหมู่</option>
+                            <option value="general">⚪ ทั่วไป</option>
+                            <option value="work">🔵 งาน/เรียน</option>
+                            <option value="personal">🟢 ส่วนตัว</option>
+                            <option value="finance">🟠 การเงิน/บิล</option>
+                            <option value="health">🟣 สุขภาพ</option>
+                        </select>
+                    </div>
+
+                    <ul class="task-list" id="task-list"></ul>
+                </div>
+
+                <div class="win-panel" id="holiday-panel">
+                    <div class="panel-header-row">
+                        <div class="panel-title">🗓️ วันหยุดและวันสำคัญในเดือนนี้</div>
+                        <button type="button" class="win-btn win-btn-sm" id="open-holiday-modal-btn">+ เพิ่มวันสำคัญ</button>
+                    </div>
+                    <div id="holiday-summary"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal แก้ไขงาน + Notes + Subtasks -->
+    <div id="edit-modal" class="win-modal-backdrop hidden">
+        <div class="win-modal win-modal-lg">
+            <div class="win-modal-header">
+                <span>✏️ รายละเอียดและแก้ไขรายการ</span>
+                <button type="button" class="win-icon-btn" id="close-modal-btn">✕</button>
+            </div>
+            <form id="edit-form" class="win-modal-body">
+                <label class="modal-field">
+                    <span>ชื่องาน / บันทึก</span>
+                    <input type="text" class="win-input" id="edit-text" required>
+                </label>
+
+                <div class="modal-grid-2">
+                    <label class="modal-field">
+                        <span>🎨 หมวดหมู่</span>
+                        <select class="win-select win-select-sm" id="edit-category">
+                            <option value="general">⚪ ทั่วไป</option>
+                            <option value="work">🔵 งาน/เรียน</option>
+                            <option value="personal">🟢 ส่วนตัว</option>
+                            <option value="finance">🟠 การเงิน/บิล</option>
+                            <option value="health">🟣 สุขภาพ</option>
+                        </select>
+                    </label>
+                    <label class="modal-field">
+                        <span>🏷️ ความสำคัญ</span>
+                        <select class="win-select win-select-sm" id="edit-priority">
+                            <option value="normal">ปกติ</option>
+                            <option value="important">สำคัญ</option>
+                            <option value="urgent">ด่วนมาก</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="modal-grid-3">
+                    <label class="modal-field">
+                        <span>📅 วันที่</span>
+                        <input type="date" class="win-input win-input-sm" id="edit-date" required>
+                    </label>
+                    <label class="modal-field">
+                        <span>⏰ เวลา</span>
+                        <input type="time" class="win-input win-input-sm" id="edit-time">
+                    </label>
+                    <label class="modal-field">
+                        <span>🔁 ทำซ้ำ</span>
+                        <select class="win-select win-select-sm" id="edit-repeat">
+                            <option value="none">ไม่ซ้ำ</option>
+                            <option value="weekly">ทุกสัปดาห์</option>
+                            <option value="monthly">ทุกเดือน</option>
+                            <option value="yearly">ทุกปี</option>
+                        </select>
+                    </label>
+                </div>
+
+                <label class="modal-field">
+                    <span>📝 บันทึกเพิ่มเติม / ลิงก์</span>
+                    <textarea class="win-input win-textarea" id="edit-notes" rows="2" placeholder="รายละเอียดเพิ่มเติม, สถานที่, หรือลิงก์อ้างอิง..."></textarea>
+                </label>
+
+                <div class="modal-field">
+                    <span>☑️ รายการย่อย (Subtasks)</span>
+                    <div class="subtask-add-row">
+                        <input type="text" class="win-input win-input-sm" id="new-subtask-input" placeholder="เพิ่มรายการย่อย...">
+                        <button type="button" class="win-btn win-btn-sm" id="add-subtask-btn">+ เพิ่ม</button>
+                    </div>
+                    <ul class="subtask-edit-list" id="subtask-edit-list"></ul>
+                </div>
+
+                <div class="win-modal-footer">
+                    <button type="button" class="win-btn" id="cancel-modal-btn">ยกเลิก</button>
+                    <button type="submit" class="win-btn win-btn-primary">บันทึกการเปลี่ยนแปลง</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal เพิ่มวันสำคัญส่วนตัว -->
+    <div id="holiday-modal" class="win-modal-backdrop hidden">
+        <div class="win-modal">
+            <div class="win-modal-header">
+                <span>🎉 เพิ่มวันสำคัญ / วันหยุดส่วนตัว</span>
+                <button type="button" class="win-icon-btn" id="close-holiday-modal-btn">✕</button>
+            </div>
+            <form id="holiday-form" class="win-modal-body">
+                <label class="modal-field">
+                    <span>ชื่อวันสำคัญ (เช่น วันเกิด, วันครบรอบ, วันลาพักร้อน)</span>
+                    <input type="text" class="win-input" id="holiday-name-input" placeholder="ระบุชื่อวันสำคัญ..." required>
+                </label>
+                <label class="modal-field">
+                    <span>📅 วันที่</span>
+                    <input type="date" class="win-input" id="holiday-date-input" required>
+                </label>
+                <label class="checkbox-inline">
+                    <input type="checkbox" id="holiday-repeat-input" checked>
+                    <span>🔁 แจ้งเตือนวนซ้ำทุกปี (เช่น วันเกิด / วันครบรอบ)</span>
+                </label>
+                <div class="win-modal-footer">
+                    <button type="button" class="win-btn" id="cancel-holiday-modal-btn">ยกเลิก</button>
+                    <button type="submit" class="win-btn win-btn-primary">บันทึกวันสำคัญ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
