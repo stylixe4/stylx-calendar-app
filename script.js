@@ -664,13 +664,20 @@ function initSelectors() {
 
 function updateClockAndChecks() {
     const now = new Date();
-    const timeStr = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+    const timeStr = now.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit"});
     liveClockEl.textContent = `${now.getDate()} ${thaiMonths[now.getMonth()]} ${now.getFullYear() + 543} • ${timeStr} น.`;
     checkDueTasksForNotification();
 }
-updateClockAndChecks();
-setInterval(updateClockAndChecks, 15000);
 
+updateClockAndChecks();
+setInterval(updateClockAndChecks, 1000);
+
+// อัปเดตเวลาทันทีเมื่อสลับกลับมาที่แท็บนี้
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+        updateClockAndChecks();
+    }
+});
 function formatDateKey(year, month, date) {
     return `${year}-${String(month + 1).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
 }
