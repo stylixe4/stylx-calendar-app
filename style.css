@@ -1429,3 +1429,186 @@ body.dark-mode .filter-chip.active {
     opacity: 0;
     transform: translateY(8px);
 }
+
+/* ==========================================
+   Responsive สำหรับมือถือและแท็บเล็ต
+   ========================================== */
+@media (max-width: 640px) {
+    /* 1. แก้ปัญหาหน้าต่างล้นขอบบนและลดระยะขอบรอบนอก */
+    body {
+        align-items: flex-start;
+        padding: 8px;
+    }
+
+    .win-window {
+        border-radius: 10px;
+    }
+
+    /* 2. จัดระเบียบ Titlebar บนมือถือให้กระชับ ไม่ล้นบรรทัด */
+    .win-titlebar {
+        padding: 8px 12px;
+        gap: 8px;
+    }
+
+    .win-titlebar-left {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .win-titlebar-right {
+        width: 100%;
+        justify-content: space-between;
+        gap: 6px;
+    }
+
+    #live-clock {
+        display: none; /* ซ่อนนาฬิกาบนมือถือเพื่อประหยัดพื้นที่ */
+    }
+
+    .user-badge {
+        max-width: 130px;
+        font-size: 11px;
+    }
+
+    .titlebar-actions {
+        flex-wrap: wrap;
+        gap: 2px;
+    }
+
+    .win-icon-btn {
+        padding: 4px 6px;
+        font-size: 12px;
+    }
+
+    /* 3. ลด Padding ภายใน Content และ Panel */
+    .win-content {
+        padding: 10px;
+        gap: 12px;
+    }
+
+    .win-panel {
+        padding: 12px;
+    }
+
+    /* 4. ส่วนหัวปฏิทินและปุ่มเลื่อนเดือน */
+    .calendar-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .month-year-selectors {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 6px;
+    }
+
+    .win-select {
+        font-size: 14px;
+        padding: 6px 8px;
+    }
+
+    .nav-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 6px;
+    }
+
+    .nav-controls .win-btn {
+        padding: 6px 4px;
+        font-size: 12px;
+        text-align: center;
+    }
+
+    /* 5. ป้องกันตารางปฏิทิน 7 ช่องล้นทะลุขอบขวา */
+    .calendar-weekdays {
+        font-size: 11px;
+        padding-bottom: 6px;
+        margin-bottom: 4px;
+    }
+
+    .calendar-grid {
+        gap: 3px;
+    }
+
+    .day-cell {
+        min-height: 58px;
+        padding: 3px 2px;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .day-number {
+        width: 22px;
+        height: 22px;
+        font-size: 12px;
+    }
+
+    .holiday-tag {
+        font-size: 9px;
+        padding: 1px 2px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        display: block;
+    }
+
+    .task-badge {
+        font-size: 9px;
+        padding: 0 3px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dot {
+        width: 5px;
+        height: 5px;
+    }
+
+    /* 6. ช่องค้นหาและฟอร์มเพิ่มงาน */
+    .search-row {
+        flex-direction: column;
+    }
+
+    .task-form-meta {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
+
+    .meta-label {
+        width: 100%;
+    }
+
+    .meta-label select,
+    .meta-label input {
+        width: 100%;
+        min-width: 0;
+    }
+
+    /* ป้องกัน iOS Safari ซูมหน้าจออัตโนมัติเวลาแตะช่องพิมพ์ */
+    .win-input,
+    .win-textarea,
+    #auth-email,
+    #auth-password {
+        font-size: 16px;
+    }
+
+    /* 7. Modal บนมือถือให้เรียงช่องวันที่/เวลาไม่เบียดกัน */
+    .modal-grid-2,
+    .modal-grid-3 {
+        grid-template-columns: 1fr;
+    }
+
+    /* 8. Toast แจ้งเตือนเต็มความกว้างด้านล่าง */
+    .win-toast-container {
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+    }
+
+    .win-toast {
+        max-width: 100%;
+    }
+}
