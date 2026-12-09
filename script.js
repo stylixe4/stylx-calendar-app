@@ -113,6 +113,7 @@ const monthSelectEl = document.getElementById("month-select");
 const yearSelectEl = document.getElementById("year-select");
 const calendarBodyEl = document.getElementById("calendar-body");
 const holidaySummaryEl = document.getElementById("holiday-summary");
+const monthlySummaryEl = document.getElementById("monthly-summary");
 const selectedDateTitleEl = document.getElementById("selected-date-title");
 const taskFormEl = document.getElementById("task-form");
 const taskInputEl = document.getElementById("task-input");
@@ -509,6 +510,7 @@ function refreshAllViews() {
 function refreshAfterTaskToggle(dateKey) {
     renderTaskPanel();
     updateDayCellMeta(dateKey);
+    renderMonthlySummary(currentMonth, currentYear);
     renderCountdownWidget();
     refreshGlobalView();
 }
@@ -810,6 +812,30 @@ function updateDayCellMeta(dateKey) {
     if (newMeta) cell.appendChild(newMeta);
 }
 
+function renderMonthlySummary(month, year) {
+    if (!monthlySummaryEl) return;
+
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    let totalTasks = 0;
+    let doneTasks = 0;
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateKey = formatDateKey(year, month, day);
+        const dayTasks = getTasksForDate(dateKey);
+        totalTasks += dayTasks.length;
+        doneTasks += dayTasks.filter(t => t.isDoneToday).length;
+    }
+
+    const pendingTasks = totalTasks - doneTasks;
+    monthlySummaryEl.innerHTML = `
+        <span>งานทั้งหมด <strong>${totalTasks}</strong></span>
+        <span class="summary-sep">•</span>
+        <span class="summary-done">เสร็จแล้ว <strong>${doneTasks}</strong></span>
+        <span class="summary-sep">•</span>
+        <span class="summary-pending">ค้างทำ <strong>${pendingTasks}</strong></span>
+    `;
+}
+
 function renderCalendar(month, year) {
     monthSelectEl.value = month;
     yearSelectEl.value = year;
@@ -899,6 +925,7 @@ function renderCalendar(month, year) {
     }
 
     renderHolidaySummary(monthHolidays, month);
+    renderMonthlySummary(month, year);
 }
 
 async function moveTaskToDate(taskId, targetDateKey) {

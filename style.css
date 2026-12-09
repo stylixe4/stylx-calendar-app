@@ -498,6 +498,30 @@ body {
     min-width: 0;
 }
 
+.left-column > .win-panel:last-child {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.left-column .calendar-grid {
+    flex: 1;
+}
+
+#holiday-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 150px;
+}
+
+#holiday-summary {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
 .win-panel {
     background: var(--win-card);
     border: 1px solid var(--win-border);
@@ -811,13 +835,21 @@ body.dark-mode .day-cell.today .day-number {
 
 .calendar-footer-legend {
     margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--win-border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--win-text-secondary);
+}
+
+.legend-top-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 8px;
-    font-size: 11.5px;
-    color: var(--win-text-secondary);
 }
 
 .legend-dots {
@@ -832,6 +864,35 @@ body.dark-mode .day-cell.today .day-number {
     gap: 4px;
 }
 
+.monthly-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--win-cell-bg);
+    border: 1px solid var(--win-border);
+    font-size: 11.5px;
+    color: var(--win-text-primary);
+}
+
+.monthly-summary .summary-sep {
+    color: var(--win-text-secondary);
+    opacity: 0.6;
+}
+
+.monthly-summary .summary-done strong {
+    color: #16a34a;
+}
+
+.monthly-summary .summary-pending strong {
+    color: var(--win-accent);
+}
+
+.calendar-hint {
+    font-size: 11px;
+    opacity: 0.85;
+}
 /* คอลัมน์ขวา */
 .search-row {
     display: flex;
@@ -1229,7 +1290,7 @@ body.dark-mode .filter-chip.active {
     flex-direction: column;
     gap: 6px;
     font-size: 13px;
-    max-height: 155px;
+    flex: 1;
     overflow-y: auto;
 }
 
